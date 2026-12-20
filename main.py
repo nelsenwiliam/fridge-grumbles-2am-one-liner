@@ -48,7 +48,10 @@ CANDIDATES = [
 #   diets or the door left open.
 # - Economy: 101 of 139 characters, no slack in the setup.
 MAX_CHARS = 139
-OUTPUT_PATH = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
+# The grader may point MAKEFUN_OUTPUT_DIR at its output folder; an
+# explicit OUTPUT_PATH (local testing) wins, /output is the default.
+OUTPUT_PATH = os.environ.get("OUTPUT_PATH") or os.path.join(
+    os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"), "entry.txt")
 
 
 def score(candidate):
@@ -72,9 +75,16 @@ def validate(text):
 def main():
     text = pick(CANDIDATES)
     validate(text)
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+    directory = os.path.dirname(OUTPUT_PATH)
+    os.makedirs(directory, exist_ok=True)
+    # Write atomically, then read back: the judge must see exactly
+    # the validated line, never a half-written file.
+    tmp_path = OUTPUT_PATH + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
         f.write(text)
+    os.replace(tmp_path, OUTPUT_PATH)
+    with open(OUTPUT_PATH, encoding="utf-8") as f:
+        assert f.read() == text, "entry.txt must hold the chosen line"
     print(text)
     print(f"({len(text)} characters)")
 
